@@ -22,7 +22,7 @@ app = FastAPI(title="Nimbus RAG", version="1.0.0")
 store = ChunkStore()
 store.load()
 embedder = Embedder()
-rag = RAG(store)
+rag = RAG(store, embedder)
 sync_lock = Lock()
 
 
@@ -86,7 +86,7 @@ def sync_drive(_: None = Depends(authorize)):
             updated += 1
         removed = pending.remove_missing(active_ids)
         pending.save()
-        store.documents = pending.documents
+        store.replace_all(pending.documents)
         return {"documents_seen": len(files), "updated": updated, "unchanged": unchanged,
                 "empty": empty, "removed": removed, "chunks_indexed": sum(len(d["chunks"]) for d in pending.documents.values())}
     except Exception as exc:

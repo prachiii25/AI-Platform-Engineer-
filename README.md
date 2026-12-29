@@ -10,7 +10,7 @@ The service is live on Render:
 - **Interactive API docs:** [https://nimbus-rag-qx20.onrender.com/docs](https://nimbus-rag-qx20.onrender.com/docs)
 - **Health:** [https://nimbus-rag-qx20.onrender.com/health](https://nimbus-rag-qx20.onrender.com/health)
 
-The hosted API is running, but it has no synced documents yet. Finish the Drive settings below before using `/sync-drive` or asking questions about Nimbus documents.
+The hosted API is running, but it has no synced documents yet. Its health endpoint currently reports `documents: 0` and `llm_enabled: false`. Finish the Drive settings below before using `/sync-drive`; add an OpenAI key to enable generated answers.
 
 The public service requires `X-API-Key` on `/ask` and `/sync-drive`; Render generates the key and keeps it in the service environment. To enable Drive sync, add `DRIVE_FOLDER_ID` and a Render secret file containing the service account JSON at `/etc/secrets/service_account.json`, then set `GOOGLE_APPLICATION_CREDENTIALS=/etc/secrets/service_account.json`. The service account's Google Cloud project must have the Drive API enabled and the target folder shared with its email.
 
@@ -29,7 +29,7 @@ cp .env.example .env
 
 Create a Google Cloud service account, enable the Drive API, download its JSON key to `service_account.json`, and share the Drive folder with the service account email as a Viewer. Set `DRIVE_FOLDER_ID` in `.env` to that folder's ID. The service account file and `.env` are ignored by git. The Drive connector reads only.
 
-Optionally set `OPENAI_API_KEY` to use OpenAI embeddings and chat answers. Without a key, the app uses deterministic local hashed text vectors and returns the best matching sentences as a grounded extractive answer. The local mode needs no model download or API credentials.
+Set `OPENAI_API_KEY` in the host's secret settings to use OpenAI embeddings and LLM-generated answers. Without it, the app uses SentenceTransformers (`all-MiniLM-L6-v2`) for semantic retrieval and returns matching sentences as a grounded extractive answer. Set `EMBEDDING_BACKEND=hashing` only for a lightweight lexical fallback.
 
 For a public deployment, set a long random `RAG_API_KEY` in the host's secret settings. The container runs in production mode and refuses to start without it; `/ask` and `/sync-drive` require the `X-API-Key` header. Keep the Google service-account key in the host's secret-file or secret-manager feature, never in the image or Git.
 
@@ -44,7 +44,7 @@ uvicorn api.main:app --reload
 ### Sync Drive
 
 ```bash
-curl -X POST http://localhost:8000/sync-drive
+curl -X POST http://localhost:8000/sync-drive -H 'X-API-Key: your-rag-api-key'
 ```
 
 The sync walks the configured folder and its subfolders, supports PDFs, Google Docs, DOCX, and plain text, and stores chunks and vectors in `data/store.json`. Repeated syncs skip unchanged files, reindex updated files, preserve file IDs across renames, and remove files that are no longer present (including trashed files).
@@ -64,9 +64,9 @@ Optional `source` filters results by filename. The response includes an answer, 
 
 - `connectors/gdrive.py`: read-only recursive Drive listing, downloads, and Google Docs export.
 - `processing/parser.py`, `processing/chunker.py`: text extraction, cleanup, and overlapping paragraph-aware chunks.
-- `embedding/embedder.py`: OpenAI embeddings or local hashed vectors.
-- `search/store.py`, `search/rag.py`: persistent vector search and grounded response generation.
-- `api/main.py`: `/sync-drive`, `/ask`, and `/health` endpoints.
+- `embedding/embedder.py`: OpenAI or SentenceTransformers semantic embeddings, with a hashing fallback.
+- `search/store.py`, `search/rag.py`: JSON persistence, FAISS similarity search, and grounded response generation.
+- `api/main.py`: `/sync-drive`, `/ask`, `/health`, and root endpoints.
 
 ## Sample questions
 
@@ -78,17 +78,17 @@ The Nimbus sample-data instructions list questions such as:
 - What does SOP-SEC-014 cover?
 - What are the payment terms with Kaveri Logistics?
 
-Example for the supplied replacement refund policy (after syncing it into the Drive `Policies` folder):
+These are actual answer outputs from the supplied `sync_changes/Refund_Policy.pdf`, indexed locally under the Drive path `Policies/Refund_Policy.pdf` using the hashing fallback for this local check:
 
-```json
-{
-  "answer": "Customers may request a refund within 10 days of delivery. Items must be unused and in original packaging; perishable goods and gift cards are not refundable. Approved refunds go to the original payment method within 7 working days. [Policies/Refund_Policy.pdf]",
-  "sources": ["Policies/Refund_Policy.pdf"],
-  "contexts": [{"file_name": "Policies/Refund_Policy.pdf", "score": 0.72, "text": "Customers may request a refund within 10 days of delivery..."}]
-}
-```
+| Question | Answer | Source |
+| --- | --- | --- |
+| How many days after delivery can customers request a refund? | Customers may request a refund within 10 days of delivery. | `Policies/Refund_Policy.pdf` |
+| What refund conditions apply to items? | Items must be unused and in original packaging. | `Policies/Refund_Policy.pdf` |
+| How quickly are approved refunds paid? | Approved refunds are paid to the original payment method within 7 working days. | `Policies/Refund_Policy.pdf` |
+| Is there a restocking fee? | Restocking fee: none. | `Policies/Refund_Policy.pdf` |
+| What is the CEO salary? | I couldn't find relevant information in the synced documents. | No source |
 
-Similarity scores depend on the selected embedding backend, so the score above illustrates the response shape.
+The sample file was provided for this assignment. The complete original `drive_upload/` set was not included, so these examples cover only the supplied refund policy.
 
 The supplied sample-data folder contains the sync-change instructions and replacement refund PDF, but not the original `drive_upload/` files. Upload the complete Nimbus dataset to Drive to run the sample questions; the provided replacement file is intended for testing update behavior after the initial upload.
 

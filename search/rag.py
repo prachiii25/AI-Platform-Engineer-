@@ -6,9 +6,9 @@ from search.store import ChunkStore
 
 
 class RAG:
-    def __init__(self, store: ChunkStore):
+    def __init__(self, store: ChunkStore, embedder: Embedder | None = None):
         self.store = store
-        self.embedder = Embedder()
+        self.embedder = embedder or Embedder()
 
     def answer(self, query: str, limit: int = 5, source: str | None = None) -> dict:
         vector = self.embedder.encode([query])[0]
@@ -34,15 +34,19 @@ class RAG:
             sentences = []
             for item in matches:
                 for sentence in re.split(r"(?<=[.!?])\s+|\n+", item["text"]):
-                    if sentence.strip():
-                        sentences.append((sentence.strip(), item["file_name"]))
+                    sentence = sentence.strip()
+                    if sentence and (len(sentence.split()) >= 4 or ":" in sentence):
+                        sentences.append((sentence, item["file_name"]))
             sentence_vectors = self.embedder.encode([sentence for sentence, _ in sentences])
             ranked = sorted(
                 ((float(vector @ sentence_vector), sentence, name)
                  for (sentence, name), sentence_vector in zip(sentences, sentence_vectors)),
                 reverse=True,
             )
-            selected = [(text, name) for score, text, name in ranked if score > 0][:3]
+            threshold = 0.12 if self.embedder.backend == "hashing" else 0.25
+            selected = [(text, name) for score, text, name in ranked if score >= threshold][:3]
             answer = " ".join(f"{text} [{name}]" for text, name in selected)
+            if not answer:
+                return {"answer": "I couldn't find relevant information in the synced documents.", "sources": [], "contexts": []}
         return {"answer": answer, "sources": list(dict.fromkeys(item["file_name"] for item in matches)),
                 "contexts": [{"file_name": item["file_name"], "score": round(item["score"], 4), "text": item["text"]} for item in matches]}

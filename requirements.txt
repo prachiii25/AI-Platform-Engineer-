@@ -8,3 +8,5 @@ pypdf
 python-docx
 openai
 python-dotenv
+faiss-cpu
+sentence-transformers
