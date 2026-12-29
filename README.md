@@ -79,7 +79,7 @@ These outputs were checked against the provided `drive_upload/` files locally wi
 | Question | Answer | Source |
 | --- | --- | --- |
 | How many earned leaves does an intern get? | Employment type: Intern \| Earned leave days: 6 \| Casual: 4 \| Sick: 4 | `HR/Leave_Policy.docx` |
-| What is the hotel limit for grade G7 in a Tier 2 city? | Grade and city tier: G7, Tier 3 \| Hotel (INR): 6150 \| Meals (INR): 1400 \| Local travel (INR): 980; G7, Tier 2 \| Hotel (INR): 6400 \| Meals (INR): 1450 \| Local travel (INR): 1020; G7, Tier 1 \| Hotel (INR): 6650 \| Meals (INR): 1500 \| Local travel (INR): 1060 | `Policies/Travel_Expense_Policy.pdf` |
+| What is the hotel limit for grade G7 in a Tier 2 city? | Grade and city tier: G7, Tier 2 \| Hotel (INR): 6400 \| Meals (INR): 1450 \| Local travel (INR): 1020 | `Policies/Travel_Expense_Policy.pdf` |
 | What does SOP-SEC-014 cover? | SOP-SEC-014: Laptop loss and security incidents | `SOPs/IT_Security_SOP.txt` |
 | What must employees declare as a gift? | Employees must declare any gift worth more than INR 2,000 within 5 working days. | `Policies/Compliance_Policy.docx` |
 | What is the color of the moonbase flag? | I couldn't find relevant information in the synced documents. | No source |

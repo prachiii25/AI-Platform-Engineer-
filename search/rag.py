@@ -46,6 +46,8 @@ class RAG:
             answer = response.choices[0].message.content or "I couldn't find relevant information in the synced documents."
         else:
             # Rank individual sentences so a relevant chunk does not promote its unrelated lines.
+            grade = re.search(r"\bG\d+\b", query, re.IGNORECASE)
+            tier = re.search(r"\bTier\s+\d+\b", query, re.IGNORECASE)
             analyzer = self.embedder.local.build_analyzer() if self.embedder.backend == "hashing" else None
             query_terms = set(analyzer(query)) if analyzer else set()
             sentences = []
@@ -54,6 +56,8 @@ class RAG:
                     sentence = sentence.strip()
                     if sentence and (len(sentence.split()) >= 4 or ":" in sentence):
                         if analyzer and not query_terms.intersection(analyzer(sentence)):
+                            continue
+                        if grade and tier and not (grade.group().lower() in sentence.lower() and tier.group().lower() in sentence.lower()):
                             continue
                         sentences.append((sentence, item["file_name"]))
             sentence_vectors = self.embedder.encode([sentence for sentence, _ in sentences])
