@@ -51,6 +51,8 @@ curl -X POST http://localhost:8000/sync-drive -H 'X-API-Key: your-rag-api-key'
 
 The sync walks the configured folder and its subfolders, supports PDFs, Google Docs, DOCX, and plain text, and stores chunks and vectors in `data/store.json`. FAISS indexes the vectors in memory when the store loads. Repeated syncs skip unchanged files, reindex updated files, preserve file IDs across renames, and remove files that are no longer present (including trashed files).
 
+For larger folders, `POST /sync-drive/async` returns a job ID immediately. Poll its `status_url` with `GET` until the job is `complete` or `failed`. Job state is kept in memory and disappears when the service restarts.
+
 ### Ask
 
 ```bash

@@ -2,8 +2,9 @@ import os
 from copy import deepcopy
 from secrets import compare_digest
 from threading import Lock
+from uuid import uuid4
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 
@@ -24,6 +25,7 @@ store.load()
 embedder = Embedder()
 rag = RAG(store, embedder)
 sync_lock = Lock()
+sync_jobs: dict[str, dict] = {}
 
 
 @app.get("/")
@@ -93,6 +95,36 @@ def sync_drive(_: None = Depends(authorize)):
         raise HTTPException(status_code=500, detail=f"Drive sync failed: {type(exc).__name__}: {exc}") from exc
     finally:
         sync_lock.release()
+
+
+def run_sync_job(job_id: str) -> None:
+    sync_jobs[job_id] = {"status": "running"}
+    try:
+        result = sync_drive()
+    except HTTPException as exc:
+        sync_jobs[job_id] = {"status": "failed", "error": exc.detail}
+    except Exception as exc:
+        sync_jobs[job_id] = {"status": "failed", "error": type(exc).__name__}
+    else:
+        sync_jobs[job_id] = {"status": "complete", "result": result}
+
+
+@app.post("/sync-drive/async", status_code=202)
+def queue_sync(background: BackgroundTasks, _: None = Depends(authorize)):
+    job_id = uuid4().hex
+    sync_jobs[job_id] = {"status": "queued"}
+    if len(sync_jobs) > 128:
+        sync_jobs.pop(next(iter(sync_jobs)))
+    background.add_task(run_sync_job, job_id)
+    return {"job_id": job_id, "status": "queued", "status_url": f"/sync-drive/jobs/{job_id}"}
+
+
+@app.get("/sync-drive/jobs/{job_id}")
+def get_sync_job(job_id: str, _: None = Depends(authorize)):
+    job = sync_jobs.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Sync job not found")
+    return {"job_id": job_id, **job}
 
 
 @app.post("/ask")
