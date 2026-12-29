@@ -17,6 +17,8 @@ Create a Google Cloud service account, enable the Drive API, download its JSON k
 
 Optionally set `OPENAI_API_KEY` to use OpenAI embeddings and chat answers. Without a key, the app uses deterministic local hashed text vectors and returns the best matching sentences as a grounded extractive answer. The local mode needs no model download or API credentials.
 
+For a public deployment, set a long random `RAG_API_KEY` in the host's secret settings. The container runs in production mode and refuses to start without it; `/ask` and `/sync-drive` require the `X-API-Key` header. Keep the Google service-account key in the host's secret-file or secret-manager feature, never in the image or Git.
+
 Start the API; it loads `.env` automatically:
 
 ```bash
@@ -38,6 +40,7 @@ The sync walks the configured folder and its subfolders, supports PDFs, Google D
 ```bash
 curl -X POST http://localhost:8000/ask \
   -H 'Content-Type: application/json' \
+  -H 'X-API-Key: your-rag-api-key' \
   -d '{"query":"What is our refund policy?","top_k":5}'
 ```
 
@@ -74,3 +77,18 @@ Example for the supplied replacement refund policy (after syncing it into the Dr
 Similarity scores depend on the selected embedding backend, so the score above illustrates the response shape.
 
 The supplied sample-data folder contains the sync-change instructions and replacement refund PDF, but not the original `drive_upload/` files. Upload the complete Nimbus dataset to Drive to run the sample questions; the provided replacement file is intended for testing update behavior after the initial upload.
+
+## Container
+
+Build and run locally with a persistent data directory and a read-only mount for the service-account key:
+
+```bash
+docker build -t nimbus-rag .
+docker run --env-file .env -p 8000:8000 \
+  -v "$PWD/data:/app/data" \
+  -v "$PWD/service_account.json:/run/secrets/service_account.json:ro" \
+  -e GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/service_account.json \
+  nimbus-rag
+```
+
+The image excludes `.env`, credentials, and indexed data. Configure the same environment values and a persistent volume in your hosting provider before syncing Drive.

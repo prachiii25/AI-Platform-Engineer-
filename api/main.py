@@ -1,8 +1,9 @@
 import os
 from copy import deepcopy
+from secrets import compare_digest
 from threading import Lock
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 
@@ -15,6 +16,8 @@ from search.store import ChunkStore
 
 
 load_dotenv()
+if os.getenv("APP_ENV") == "production" and not os.getenv("RAG_API_KEY"):
+    raise RuntimeError("RAG_API_KEY must be configured in production")
 app = FastAPI(title="Nimbus RAG", version="1.0.0")
 store = ChunkStore()
 store.load()
@@ -34,8 +37,14 @@ def health():
     return {"status": "ok", "documents": len(store.documents), "llm_enabled": bool(os.getenv("OPENAI_API_KEY"))}
 
 
+def authorize(x_api_key: str | None = Header(default=None)):
+    expected = os.getenv("RAG_API_KEY")
+    if expected and (not x_api_key or not compare_digest(x_api_key, expected)):
+        raise HTTPException(status_code=401, detail="A valid X-API-Key header is required")
+
+
 @app.post("/sync-drive")
-def sync_drive():
+def sync_drive(_: None = Depends(authorize)):
     if not sync_lock.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="A Drive sync is already running")
     try:
@@ -82,7 +91,7 @@ def sync_drive():
 
 
 @app.post("/ask")
-def ask(request: AskRequest):
+def ask(request: AskRequest, _: None = Depends(authorize)):
     query = request.query.strip()
     if not query:
         raise HTTPException(status_code=422, detail="query must not be blank")
