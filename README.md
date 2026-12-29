@@ -10,7 +10,7 @@ The service is live on Render:
 - **Interactive API docs:** [https://nimbus-rag-qx20.onrender.com/docs](https://nimbus-rag-qx20.onrender.com/docs)
 - **Health:** [https://nimbus-rag-qx20.onrender.com/health](https://nimbus-rag-qx20.onrender.com/health)
 
-The hosted API is running, but it has no synced documents yet. Its health endpoint currently reports `documents: 0` and `llm_enabled: false`. Finish the Drive settings below before using `/sync-drive`; add an OpenAI key to enable generated answers.
+The hosted API is running. The last verified health response reported `documents: 0` and `llm_enabled: false`; hosted Drive sync and generated answers still need credentials and a successful end-to-end check. The provided service-account project currently needs the Google Drive API enabled before sync can run.
 
 The public service requires `X-API-Key` on `/ask` and `/sync-drive`; Render generates the key and keeps it in the service environment. To enable Drive sync, add `DRIVE_FOLDER_ID` and a Render secret file containing the service account JSON at `/etc/secrets/service_account.json`, then set `GOOGLE_APPLICATION_CREDENTIALS=/etc/secrets/service_account.json`. The service account's Google Cloud project must have the Drive API enabled and the target folder shared with its email.
 
@@ -74,27 +74,17 @@ Optional `source` filters results by filename. The response includes an answer, 
 
 ## Sample questions
 
-The Nimbus sample-data instructions list questions such as:
-
-- What is our refund policy?
-- How many earned leaves does an intern get?
-- What is the hotel limit for grade G7 in a Tier 2 city?
-- What does SOP-SEC-014 cover?
-- What are the payment terms with Kaveri Logistics?
-
-These are actual answer outputs from the supplied `sync_changes/Refund_Policy.pdf`, indexed locally under the Drive path `Policies/Refund_Policy.pdf` using the hashing fallback for this local check:
+These outputs were checked against the provided `drive_upload/` files locally with `EMBEDDING_BACKEND=hashing`. The dataset has 16 files: 12 indexed, 2 empty or without extractable text, and 2 PDF parse failures (locked and corrupt). The FAISS index contained 40 chunks. This verifies local retrieval and extractive fallback behavior; it does not verify OpenAI-generated answers or Google Drive sync.
 
 | Question | Answer | Source |
 | --- | --- | --- |
-| How many days after delivery can customers request a refund? | Customers may request a refund within 10 days of delivery. | `Policies/Refund_Policy.pdf` |
-| What refund conditions apply to items? | Items must be unused and in original packaging. | `Policies/Refund_Policy.pdf` |
-| How quickly are approved refunds paid? | Approved refunds are paid to the original payment method within 7 working days. | `Policies/Refund_Policy.pdf` |
-| Is there a restocking fee? | Restocking fee: none. | `Policies/Refund_Policy.pdf` |
-| What is the CEO salary? | I couldn't find relevant information in the synced documents. | No source |
+| How many earned leaves does an intern get? | Employment type: Intern \| Earned leave days: 6 \| Casual: 4 \| Sick: 4 | `HR/Leave_Policy.docx` |
+| What is the hotel limit for grade G7 in a Tier 2 city? | Grade and city tier: G7, Tier 3 \| Hotel (INR): 6150 \| Meals (INR): 1400 \| Local travel (INR): 980; G7, Tier 2 \| Hotel (INR): 6400 \| Meals (INR): 1450 \| Local travel (INR): 1020; G7, Tier 1 \| Hotel (INR): 6650 \| Meals (INR): 1500 \| Local travel (INR): 1060 | `Policies/Travel_Expense_Policy.pdf` |
+| What does SOP-SEC-014 cover? | SOP-SEC-014: Laptop loss and security incidents | `SOPs/IT_Security_SOP.txt` |
+| What must employees declare as a gift? | Employees must declare any gift worth more than INR 2,000 within 5 working days. | `Policies/Compliance_Policy.docx` |
+| What is the color of the moonbase flag? | I couldn't find relevant information in the synced documents. | No source |
 
-The sample file was provided for this assignment. The complete original `drive_upload/` set was not included, so these examples cover only the supplied refund policy.
-
-The supplied sample-data folder contains the sync-change instructions and replacement refund PDF, but not the original `drive_upload/` files. Upload the complete Nimbus dataset to Drive to run the sample questions; the provided replacement file is intended for testing update behavior after the initial upload.
+The hashing fallback is intended for lightweight local checks; configure `OPENAI_API_KEY` to use OpenAI embeddings and generated answers.
 
 ## Container
 

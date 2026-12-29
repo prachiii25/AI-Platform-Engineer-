@@ -61,6 +61,7 @@ def sync_drive(_: None = Depends(authorize)):
         pending = ChunkStore(store.path)
         pending.documents = deepcopy(store.documents)
         updated = unchanged = empty = 0
+        failed = []
         for item in files:
             metadata = {
                 "file_name": item["path"], "source": "gdrive",
@@ -75,8 +76,12 @@ def sync_drive(_: None = Depends(authorize)):
                 previous["metadata"].update(metadata)
                 unchanged += 1
                 continue
-            content = drive.download(item)
-            text = parse_document(item["name"], content, item["mimeType"])
+            try:
+                content = drive.download(item)
+                text = parse_document(item["name"], content, item["mimeType"])
+            except Exception as exc:
+                failed.append({"file_name": item["path"], "error": type(exc).__name__})
+                continue
             chunks = chunk_text(text)
             metadata["fingerprint"] = fingerprint
             if not chunks:
@@ -90,7 +95,8 @@ def sync_drive(_: None = Depends(authorize)):
         pending.save()
         store.replace_all(pending.documents)
         return {"documents_seen": len(files), "updated": updated, "unchanged": unchanged,
-                "empty": empty, "removed": removed, "chunks_indexed": sum(len(d["chunks"]) for d in pending.documents.values())}
+                "empty": empty, "failed": failed, "removed": removed,
+                "chunks_indexed": sum(len(d["chunks"]) for d in pending.documents.values())}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Drive sync failed: {type(exc).__name__}: {exc}") from exc
     finally:
