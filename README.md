@@ -31,6 +31,8 @@ Create a Google Cloud service account, enable the Drive API, download its JSON k
 
 Set `OPENAI_API_KEY` in the host's secret settings to use OpenAI embeddings and LLM-generated answers. Without it, the app uses SentenceTransformers (`all-MiniLM-L6-v2`) for semantic retrieval and returns matching sentences as a grounded extractive answer. Set `EMBEDDING_BACKEND=hashing` only for a lightweight lexical fallback.
 
+SentenceTransformers downloads its model on first use. The first sync or query can take longer while the model is downloaded and loaded.
+
 For a public deployment, set a long random `RAG_API_KEY` in the host's secret settings. The container runs in production mode and refuses to start without it; `/ask` and `/sync-drive` require the `X-API-Key` header. Keep the Google service-account key in the host's secret-file or secret-manager feature, never in the image or Git.
 
 Start the API; it loads `.env` automatically:
@@ -47,7 +49,7 @@ uvicorn api.main:app --reload
 curl -X POST http://localhost:8000/sync-drive -H 'X-API-Key: your-rag-api-key'
 ```
 
-The sync walks the configured folder and its subfolders, supports PDFs, Google Docs, DOCX, and plain text, and stores chunks and vectors in `data/store.json`. Repeated syncs skip unchanged files, reindex updated files, preserve file IDs across renames, and remove files that are no longer present (including trashed files).
+The sync walks the configured folder and its subfolders, supports PDFs, Google Docs, DOCX, and plain text, and stores chunks and vectors in `data/store.json`. FAISS indexes the vectors in memory when the store loads. Repeated syncs skip unchanged files, reindex updated files, preserve file IDs across renames, and remove files that are no longer present (including trashed files).
 
 ### Ask
 
@@ -65,7 +67,7 @@ Optional `source` filters results by filename. The response includes an answer, 
 - `connectors/gdrive.py`: read-only recursive Drive listing, downloads, and Google Docs export.
 - `processing/parser.py`, `processing/chunker.py`: text extraction, cleanup, and overlapping paragraph-aware chunks.
 - `embedding/embedder.py`: OpenAI or SentenceTransformers semantic embeddings, with a hashing fallback.
-- `search/store.py`, `search/rag.py`: JSON persistence, FAISS similarity search, and grounded response generation.
+- `search/store.py`, `search/rag.py`: JSON persistence, FAISS similarity search, bounded in-memory answer caching, and grounded response generation.
 - `api/main.py`: `/sync-drive`, `/ask`, `/health`, and root endpoints.
 
 ## Sample questions

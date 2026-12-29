@@ -10,12 +10,14 @@ class ChunkStore:
     def __init__(self, path: str | None = None):
         self.path = Path(path or os.getenv("RAG_STORE_PATH", "data/store.json"))
         self.documents: dict[str, dict] = {}
+        self.version = 0
         self._dirty = True
         self._indices: dict[int, tuple[faiss.IndexFlatIP, list[dict]]] = {}
 
     def load(self) -> None:
         if self.path.exists():
             self.documents = json.loads(self.path.read_text(encoding="utf-8"))
+        self.version += 1
         self._dirty = True
 
     def save(self) -> None:
@@ -29,10 +31,12 @@ class ChunkStore:
             "metadata": metadata,
             "chunks": [{"text": text, "vector": vector.tolist()} for text, vector in zip(chunks, vectors)],
         }
+        self.version += 1
         self._dirty = True
 
     def replace_all(self, documents: dict[str, dict]) -> None:
         self.documents = documents
+        self.version += 1
         self._dirty = True
 
     def remove_missing(self, active_ids: set[str]) -> int:
@@ -40,6 +44,7 @@ class ChunkStore:
         for doc_id in missing:
             del self.documents[doc_id]
         if missing:
+            self.version += 1
             self._dirty = True
         return len(missing)
 

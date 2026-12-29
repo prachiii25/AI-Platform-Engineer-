@@ -9,8 +9,23 @@ class RAG:
     def __init__(self, store: ChunkStore, embedder: Embedder | None = None):
         self.store = store
         self.embedder = embedder or Embedder()
+        self.cache: dict[tuple, dict] = {}
+        self.cache_version = store.version
 
     def answer(self, query: str, limit: int = 5, source: str | None = None) -> dict:
+        if self.cache_version != self.store.version:
+            self.cache.clear()
+            self.cache_version = self.store.version
+        key = (query, limit, source)
+        if key in self.cache:
+            return self.cache[key]
+        result = self._answer(query, limit, source)
+        if len(self.cache) >= 128:
+            self.cache.pop(next(iter(self.cache)))
+        self.cache[key] = result
+        return result
+
+    def _answer(self, query: str, limit: int, source: str | None) -> dict:
         vector = self.embedder.encode([query])[0]
         matches = self.store.search(vector, limit=limit, source=source)
         matches = [item for item in matches if item["score"] > 0]
