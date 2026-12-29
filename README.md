@@ -2,6 +2,14 @@
 
 A FastAPI service that syncs supported files from a Google Drive folder, indexes their text, and answers questions with document sources.
 
+## Deployment
+
+The service is deployed on Render. **Live API:** pending first deployment. Once live, the interactive API docs are available at `/docs` and the health check at `/health`.
+
+The public service requires `X-API-Key` on `/ask` and `/sync-drive`; Render generates the key and keeps it in the service environment. To enable Drive sync, add `DRIVE_FOLDER_ID` and a Render secret file containing the service account JSON at `/etc/secrets/service_account.json`, then set `GOOGLE_APPLICATION_CREDENTIALS=/etc/secrets/service_account.json`. The service account's Google Cloud project must have the Drive API enabled and the target folder shared with its email.
+
+The free Render instance can spin down while idle and has ephemeral storage, so indexed chunks must be synced again after a restart. See [Render's free instance limits](https://render.com/docs/free).
+
 ## Setup
 
 Use Python 3.10 or newer.

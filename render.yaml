@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: nimbus-rag
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: RAG_API_KEY
+        generateValue: true
+      - key: RAG_STORE_PATH
+        value: /app/data/store.json
