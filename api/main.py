@@ -26,6 +26,11 @@ rag = RAG(store)
 sync_lock = Lock()
 
 
+@app.get("/")
+def index():
+    return {"service": "Nimbus RAG API", "docs": "/docs", "health": "/health"}
+
+
 class AskRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     top_k: int = Field(default=5, ge=1, le=20)
