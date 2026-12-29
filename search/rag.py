@@ -30,13 +30,19 @@ class RAG:
             )
             answer = response.choices[0].message.content or "I couldn't find relevant information in the synced documents."
         else:
-            # Lexical fallback returns the best matching sentence without adding unsupported facts.
+            # Rank individual sentences so a relevant chunk does not promote its unrelated lines.
             sentences = []
             for item in matches:
                 for sentence in re.split(r"(?<=[.!?])\s+|\n+", item["text"]):
                     if sentence.strip():
-                        sentences.append((item["score"], sentence.strip(), item["file_name"]))
-            selected = sorted(sentences, reverse=True)[:3]
-            answer = " ".join(f"{text} [{name}]" for _, text, name in selected)
+                        sentences.append((sentence.strip(), item["file_name"]))
+            sentence_vectors = self.embedder.encode([sentence for sentence, _ in sentences])
+            ranked = sorted(
+                ((float(vector @ sentence_vector), sentence, name)
+                 for (sentence, name), sentence_vector in zip(sentences, sentence_vectors)),
+                reverse=True,
+            )
+            selected = [(text, name) for score, text, name in ranked if score > 0][:3]
+            answer = " ".join(f"{text} [{name}]" for text, name in selected)
         return {"answer": answer, "sources": list(dict.fromkeys(item["file_name"] for item in matches)),
                 "contexts": [{"file_name": item["file_name"], "score": round(item["score"], 4), "text": item["text"]} for item in matches]}
